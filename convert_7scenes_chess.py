@@ -206,16 +206,13 @@ def main() -> None:
                 convert_image_to_jpg(color_path, output_path)
 
             rows.append({
-                "image_name": output_name,
+                "filename": output_name,
                 "tx": f"{t[0]:.9f}",
                 "ty": f"{t[1]:.9f}",
                 "tz": f"{t[2]:.9f}",
                 "rx": f"{roll:.9f}",
                 "ry": f"{pitch:.9f}",
                 "rz": f"{yaw:.9f}",
-                "sequence": seq_dir.name,
-                "source_image": str(color_path.relative_to(chess_dir)),
-                "source_pose": str(pose_path.relative_to(chess_dir)),
             })
 
             image_index += 1
@@ -224,16 +221,13 @@ def main() -> None:
         raise RuntimeError("No valid image-pose pairs were converted.")
 
     fieldnames = [
-        "image_name",
+        "filename",
         "tx",
         "ty",
         "tz",
         "rx",
         "ry",
         "rz",
-        "sequence",
-        "source_image",
-        "source_pose",
     ]
 
     with poses_csv.open("w", newline="", encoding="utf-8") as f:
