@@ -1,0 +1,19 @@
+# Dataset lớn — không push lên GitHub
+data/raw/images/
+data/processed/
+
+# Model weights lớn
+checkpoints/*.pth
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# Logs (optional — có thể push nếu muốn theo dõi)
+outputs/logs/
+
+# Môi trường ảo
+venv/
+.env/

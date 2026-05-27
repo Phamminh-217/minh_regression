@@ -1,0 +1,27 @@
+# === Data ===
+data_dir:    "data/raw"
+batch_size:  32
+num_workers: 4
+
+# === Model ===
+backbone:     "mobilenet_v2"
+dropout_rate: 0.5
+
+# === Training ===
+num_epochs:          100
+lr:                  0.0001
+weight_decay:        0.0001
+early_stop_patience: 15
+beta_loss:           500.0    # Cân bằng translation vs rotation loss
+
+# === Preprocessing ===
+use_clahe:   true
+clahe_clip:  2.0
+gamma:       1.0
+
+# === Checkpoints ===
+checkpoint_dir: "checkpoints"
+log_dir:        "outputs/logs"
+
+# === Seed ===
+seed: 42
