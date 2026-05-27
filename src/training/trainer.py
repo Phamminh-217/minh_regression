@@ -77,7 +77,15 @@ class Trainer:
         self.criterion = pose_loss
         self.config    = config
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+                # Device selection — configurable via config['device']
+        # Acceptable values: "cpu", "cuda", "gpu" (alias for cuda).
+        # If not specified, fallback to automatic detection.
+        device_cfg = self.config.get("device")
+        if device_cfg in ["cpu", "cuda", "gpu"]:
+            chosen = "cuda" if device_cfg == "gpu" else device_cfg
+        else:
+            chosen = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = torch.device(chosen)
         self.model.to(self.device)
 
         self.checkpoint_dir = Path(checkpoint_dir)

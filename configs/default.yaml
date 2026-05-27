@@ -13,7 +13,7 @@ lr:                  0.0001
 weight_decay:        0.0001
 early_stop_patience: 15
 beta_loss:           500.0    # Cân bằng translation vs rotation loss
-
+device: "cuda"   # Choose "cpu", "cuda", or "gpu" (alias for cuda)
 # === Preprocessing ===
 use_clahe:   true
 clahe_clip:  2.0

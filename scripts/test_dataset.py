@@ -1,9 +1,12 @@
-# """
-# Test script to verify the correctness of PoseDataset and DataLoader step.
-# Reads images from data/raw/images and poses from data/raw/poses.csv,
-# performs split, and checks batch shapes, distributions and pipeline validity.
-# """
-
+#!/usr/bin/env python3
+"""
+Test script to verify the correctness of PoseDataset and DataLoader step.
+"""
+import os, sys
+# Ensure project root is on sys.path for src imports
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 import os
 import sys
 from pathlib import Path

@@ -3,7 +3,7 @@
 Main training script for the PoseNet visual localization model.
 
 Usage:
-    PYTHONPATH=. python3 scripts/train.py
+    python3 scripts/train.py
 
 This script:
     1. Loads config from configs/default.yaml.

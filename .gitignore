@@ -1,6 +1,5 @@
 # Dataset lớn — không push lên GitHub
-data/raw/images/
-data/processed/
+data/
 
 # Model weights lớn
 checkpoints/*.pth
