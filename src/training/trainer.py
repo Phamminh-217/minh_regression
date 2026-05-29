@@ -107,10 +107,17 @@ class Trainer:
             weight_decay=config.get("weight_decay", 1e-4),
         )
 
-        # LR scheduler: halve LR if val_loss doesn't improve for 5 epochs
-        self.scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-            self.optimizer, mode="min", patience=5, factor=0.5, verbose=True
-        )
+        # LR scheduler
+        self.scheduler_type = config.get("scheduler", "plateau")
+        if self.scheduler_type == "cosine":
+            num_epochs = config.get("num_epochs", 100)
+            self.scheduler = optim.lr_scheduler.CosineAnnealingLR(
+                self.optimizer, T_max=num_epochs, eta_min=1e-6
+            )
+        else:
+            self.scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+                self.optimizer, mode="min", patience=5, factor=0.5, verbose=True
+            )
 
         self.best_val_loss    = float("inf")
         self.patience_counter = 0
@@ -236,8 +243,11 @@ class Trainer:
             train_m = self.train_one_epoch(epoch)
             val_m   = self.validate()
 
-            # LR scheduler step based on val loss
-            self.scheduler.step(val_m["total"])
+            # LR scheduler step
+            if self.scheduler_type == "cosine":
+                self.scheduler.step()
+            else:
+                self.scheduler.step(val_m["total"])
             current_lr = self.optimizer.param_groups[0]["lr"]
 
             # ── TensorBoard logging (AGENTS.md §5.4) ──────────────────────

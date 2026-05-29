@@ -225,6 +225,7 @@ def main() -> None:
     use_clahe  = config.get("use_clahe", True)
 
     use_white_balance = config.get("use_white_balance", False)
+    use_color_jitter  = config.get("use_color_jitter", True)
 
     # Train dataset computes pose_stats internally
     train_dataset = PoseDataset(
@@ -235,6 +236,7 @@ def main() -> None:
         clahe_clip=clahe_clip,
         gamma=gamma,
         use_white_balance=use_white_balance,
+        use_color_jitter=use_color_jitter,
     )
     pose_stats = train_dataset.get_pose_stats()
 
@@ -248,6 +250,7 @@ def main() -> None:
         clahe_clip=clahe_clip,
         gamma=gamma,
         use_white_balance=use_white_balance,
+        use_color_jitter=False,  # Val set doesn't use color jitter
     )
     test_dataset = PoseDataset(
         images_dir=images_dir,
@@ -258,6 +261,7 @@ def main() -> None:
         clahe_clip=clahe_clip,
         gamma=gamma,
         use_white_balance=use_white_balance,
+        use_color_jitter=False,  # Test set doesn't use color jitter
     )
 
     print(
@@ -295,13 +299,15 @@ def main() -> None:
     }
 
     # ── Model ─────────────────────────────────────────────────────────────────
+    backbone_name = config.get("backbone", "resnet34")
     print("\n" + "=" * 70)
-    print("STEP 4: Building PoseNet model (MobileNetV2 backbone)")
+    print(f"STEP 4: Building PoseNet model ({backbone_name} backbone)")
     print("=" * 70)
     dropout_rate = config.get("dropout_rate", 0.5)
-    hidden_dim   = config.get("hidden_dim", 256)
-    freeze_ratio = config.get("freeze_ratio", 0.7)
+    hidden_dim   = config.get("hidden_dim", 512)
+    freeze_ratio = config.get("freeze_ratio", 0.5)
     model = PoseNet(
+        backbone_name=backbone_name,
         dropout_rate=dropout_rate,
         hidden_dim=hidden_dim,
         freeze_ratio=freeze_ratio
