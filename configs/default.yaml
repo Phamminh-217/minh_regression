@@ -6,18 +6,23 @@ num_workers: 4
 # === Model ===
 backbone:     "mobilenet_v2"
 dropout_rate: 0.5
+hidden_dim:   512       # Kích thước lớp ẩn của Regressor Head đa nhánh
+freeze_ratio: 0.5       # Tỷ lệ đóng băng backbone MobileNetV2 (0.5 - 0.7)
 
 # === Training ===
 num_epochs:          100
 lr:                  0.0001
 weight_decay:        0.0001
 early_stop_patience: 15
-beta_loss:           500.0    # Cân bằng translation vs rotation loss
+loss_type:           "learnable" # "static" hoặc "learnable" (tự học trọng số loss)
+beta_loss:           500.0       # Chỉ dùng khi loss_type là "static"
 device: "cuda"   # Choose "cpu", "cuda", or "gpu" (alias for cuda)
+
 # === Preprocessing ===
-use_clahe:   true
-clahe_clip:  2.0
-gamma:       1.0
+use_clahe:          true
+clahe_clip:         2.0
+use_white_balance:  true        # Cân bằng trắng thích ứng Gray World
+gamma:              "adaptive"  # "adaptive" hoặc giá trị float tĩnh (ví dụ: 1.0)
 
 # === Checkpoints ===
 checkpoint_dir: "checkpoints"

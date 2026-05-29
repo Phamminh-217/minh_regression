@@ -104,6 +104,7 @@ def main() -> None:
     gamma = config.get("gamma", 1.0)
     use_clahe = config.get("use_clahe", True)
 
+    use_white_balance = config.get("use_white_balance", False)
     test_dataset = PoseDataset(
         images_dir=images_dir,
         csv_path=test_csv,
@@ -112,6 +113,7 @@ def main() -> None:
         use_clahe=use_clahe,
         clahe_clip=clahe_clip,
         gamma=gamma,
+        use_white_balance=use_white_balance,
     )
 
     test_loader = DataLoader(
@@ -125,7 +127,14 @@ def main() -> None:
     print(f"Loaded test dataset: {len(test_dataset)} samples.")
 
     # ── Model definition and weight loading ────────────────────────────────────
-    model = PoseNet(dropout_rate=config.get("dropout_rate", 0.5))
+    dropout_rate = config.get("dropout_rate", 0.5)
+    hidden_dim   = config.get("hidden_dim", 256)
+    freeze_ratio = config.get("freeze_ratio", 0.7)
+    model = PoseNet(
+        dropout_rate=dropout_rate,
+        hidden_dim=hidden_dim,
+        freeze_ratio=freeze_ratio
+    )
     best_model_path = checkpoint_dir / "best_model.pth"
     if not best_model_path.is_file():
         raise FileNotFoundError(f"Model checkpoint not found: {best_model_path}")

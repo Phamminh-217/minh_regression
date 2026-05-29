@@ -224,6 +224,8 @@ def main() -> None:
     gamma      = config.get("gamma", 1.0)
     use_clahe  = config.get("use_clahe", True)
 
+    use_white_balance = config.get("use_white_balance", False)
+
     # Train dataset computes pose_stats internally
     train_dataset = PoseDataset(
         images_dir=images_dir,
@@ -232,6 +234,7 @@ def main() -> None:
         use_clahe=use_clahe,
         clahe_clip=clahe_clip,
         gamma=gamma,
+        use_white_balance=use_white_balance,
     )
     pose_stats = train_dataset.get_pose_stats()
 
@@ -244,6 +247,7 @@ def main() -> None:
         use_clahe=use_clahe,
         clahe_clip=clahe_clip,
         gamma=gamma,
+        use_white_balance=use_white_balance,
     )
     test_dataset = PoseDataset(
         images_dir=images_dir,
@@ -253,6 +257,7 @@ def main() -> None:
         use_clahe=use_clahe,
         clahe_clip=clahe_clip,
         gamma=gamma,
+        use_white_balance=use_white_balance,
     )
 
     print(
@@ -294,7 +299,13 @@ def main() -> None:
     print("STEP 4: Building PoseNet model (MobileNetV2 backbone)")
     print("=" * 70)
     dropout_rate = config.get("dropout_rate", 0.5)
-    model = PoseNet(dropout_rate=dropout_rate)
+    hidden_dim   = config.get("hidden_dim", 256)
+    freeze_ratio = config.get("freeze_ratio", 0.7)
+    model = PoseNet(
+        dropout_rate=dropout_rate,
+        hidden_dim=hidden_dim,
+        freeze_ratio=freeze_ratio
+    )
 
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     total     = sum(p.numel() for p in model.parameters())
@@ -302,8 +313,9 @@ def main() -> None:
 
     # ── Loss ──────────────────────────────────────────────────────────────────
     beta_loss = config.get("beta_loss", 500.0)
-    criterion = PoseLoss(beta=beta_loss)
-    print(f"  PoseLoss beta    : {beta_loss}")
+    loss_type = config.get("loss_type", "learnable")
+    criterion = PoseLoss(beta=beta_loss, loss_type=loss_type)
+    print(f"  PoseLoss mode    : {loss_type} (beta={beta_loss})")
 
     # ── Trainer ───────────────────────────────────────────────────────────────
     print("\n" + "=" * 70)

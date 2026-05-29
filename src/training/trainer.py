@@ -87,6 +87,7 @@ class Trainer:
             chosen = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = torch.device(chosen)
         self.model.to(self.device)
+        self.criterion.to(self.device)
 
         self.checkpoint_dir = Path(checkpoint_dir)
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
@@ -94,9 +95,14 @@ class Trainer:
         Path(log_dir).mkdir(parents=True, exist_ok=True)
         self.writer = SummaryWriter(log_dir)
 
-        # Optimizer — only train parameters with requires_grad=True (unfrozen backbone + head)
+        # Optimizer — train parameters with requires_grad=True + learnable loss parameters (if any)
+        params_to_optimize = list(filter(lambda p: p.requires_grad, model.parameters()))
+        if hasattr(self.criterion, "s_t") and hasattr(self.criterion, "s_r"):
+            params_to_optimize.append(self.criterion.s_t)
+            params_to_optimize.append(self.criterion.s_r)
+
         self.optimizer = optim.Adam(
-            filter(lambda p: p.requires_grad, model.parameters()),
+            params_to_optimize,
             lr=config.get("lr", 1e-4),
             weight_decay=config.get("weight_decay", 1e-4),
         )
@@ -243,6 +249,13 @@ class Trainer:
             self.writer.add_scalar("Loss_rotation/val",      val_m["rot"],     epoch)
             self.writer.add_scalar("Learning_rate",          current_lr,       epoch)
 
+            # Log learnable loss weights to TensorBoard
+            if hasattr(self.criterion, "s_t") and hasattr(self.criterion, "s_r"):
+                weight_t = torch.exp(-self.criterion.s_t).item()
+                weight_r = torch.exp(-self.criterion.s_r).item()
+                self.writer.add_scalar("Loss_weight/translation", weight_t, epoch)
+                self.writer.add_scalar("Loss_weight/rotation",    weight_r, epoch)
+
             elapsed = time.time() - t_start
             print(
                 f"Epoch [{epoch:3d}/{num_epochs}]  "
@@ -252,6 +265,11 @@ class Trainer:
                 f"LR: {current_lr:.2e}  "
                 f"Time: {elapsed:.1f}s"
             )
+
+            if hasattr(self.criterion, "s_t") and hasattr(self.criterion, "s_r"):
+                weight_t = torch.exp(-self.criterion.s_t).item()
+                weight_r = torch.exp(-self.criterion.s_r).item()
+                print(f"  └─ Learnable weights -> Trans: {weight_t:.2f} | Rot: {weight_r:.2f}")
 
             # ── Save last checkpoint every epoch (AGENTS.md §5.3) ─────────
             self._save_checkpoint(epoch, "last_model.pth")

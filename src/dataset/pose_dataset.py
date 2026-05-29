@@ -66,7 +66,8 @@ class PoseDataset(Dataset):
         pose_stats: Union[Dict[str, np.ndarray], None] = None,
         use_clahe: bool = True,
         clahe_clip: float = 2.0,
-        gamma: float = 1.0,
+        gamma: Union[float, str] = 1.0,
+        use_white_balance: bool = False,
     ) -> None:
         self.images_dir = Path(images_dir)
         self.csv_path = Path(csv_path)
@@ -74,6 +75,7 @@ class PoseDataset(Dataset):
         self.use_clahe = use_clahe
         self.clahe_clip = clahe_clip
         self.gamma = gamma
+        self.use_white_balance = use_white_balance
 
         # Validate split
         if self.split not in {"train", "val", "test"}:
@@ -133,12 +135,13 @@ class PoseDataset(Dataset):
         if img_bgr is None:
             raise FileNotFoundError(f"Không tìm thấy ảnh: {img_path}")
 
-        # Pipeline: BGR -> CLAHE -> Gamma
+        # Pipeline: BGR -> WhiteBalance -> CLAHE -> Gamma
         img_bgr = preprocess_image(
             img_bgr,
             use_clahe=self.use_clahe,
             clahe_clip=self.clahe_clip,
-            gamma=self.gamma
+            gamma=self.gamma,
+            use_white_balance=self.use_white_balance
         )
 
         # Convert to RGB -> PIL Image for torchvision transforms
