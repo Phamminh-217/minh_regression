@@ -13,27 +13,32 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 INPUT_SIZE = 224
 
 
-def get_train_transforms() -> T.Compose:
+def get_train_transforms(use_color_jitter: bool = True) -> T.Compose:
     """
-    Get training dataset PyTorch transforms with pose-safe color augmentations.
+    Get training dataset PyTorch transforms with optional pose-safe color augmentations.
 
     INPUT:
-        None
+        use_color_jitter (bool): Flag to enable/disable T.ColorJitter.
 
     OUTPUT:
         T.Compose - Compose pipeline transforming a PIL Image to a normalized float tensor (3, 224, 224).
 
     CẦN ĐẠT:
         - Image size normalized to INPUT_SIZE x INPUT_SIZE.
-        - Pose-safe color transformations (ColorJitter) applied to enhance lighting robustness.
+        - Pose-safe color transformations (ColorJitter) applied if use_color_jitter is True.
         - No coordinate altering transforms (no flip, rotation or random cropping).
     """
-    return T.Compose([
-        T.Resize((INPUT_SIZE, INPUT_SIZE)),
-        T.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.1),  # Pose-safe lighting augmentation
+    transforms_list = [T.Resize((INPUT_SIZE, INPUT_SIZE))]
+    
+    if use_color_jitter:
+        transforms_list.append(T.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.1))
+        
+    transforms_list.extend([
         T.ToTensor(),
         T.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
     ])
+    
+    return T.Compose(transforms_list)
 
 
 def get_val_transforms() -> T.Compose:

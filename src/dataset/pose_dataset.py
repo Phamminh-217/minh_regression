@@ -68,6 +68,7 @@ class PoseDataset(Dataset):
         clahe_clip: float = 2.0,
         gamma: Union[float, str] = 1.0,
         use_white_balance: bool = False,
+        use_color_jitter: bool = True,
     ) -> None:
         self.images_dir = Path(images_dir)
         self.csv_path = Path(csv_path)
@@ -76,6 +77,7 @@ class PoseDataset(Dataset):
         self.clahe_clip = clahe_clip
         self.gamma = gamma
         self.use_white_balance = use_white_balance
+        self.use_color_jitter = use_color_jitter
 
         # Validate split
         if self.split not in {"train", "val", "test"}:
@@ -102,7 +104,7 @@ class PoseDataset(Dataset):
 
         # Setup transforms
         self.transform = (
-            get_train_transforms()
+            get_train_transforms(use_color_jitter=self.use_color_jitter)
             if self.split == "train"
             else get_val_transforms()
         )
