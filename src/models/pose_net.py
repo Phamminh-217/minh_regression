@@ -2,7 +2,7 @@
 PoseNet model definition for indoor markerless visual localization.
 
 Architecture:
-    MobileNetV2 backbone (pretrained on ImageNet) + multi-branch regression head.
+    Backbone (ResNet34 or MobileNetV2 pretrained on ImageNet) + multi-branch regression head.
     The backbone bottom freeze_ratio fraction of layers are frozen.
     The regression head is split into two specialized branches:
       1. Translation Head: predicts 3D coordinates [tx, ty, tz]
@@ -13,7 +13,7 @@ OUTPUT: Normalized 6-DOF pose tensor (B, 6) -> [tx_n, ty_n, tz_n, rx_n, ry_n, rz
 
 CẦN ĐẠT:
     - Output is a normalized pose (denormalize using pose_stats at inference time).
-    - Backbone must remain MobileNetV2 — no architecture changes without explicit user request.
+    - Support both MobileNetV2 and ResNet34 backbones.
     - All magic numbers replaced with named constants or configuration.
     - Comment shapes for all intermediate tensors (AGENTS.md §2.3).
 """
@@ -21,11 +21,8 @@ CẦN ĐẠT:
 import torch
 import torch.nn as nn
 from torchvision import models
-from torchvision.models import MobileNet_V2_Weights
 
 
-# ─── Architecture constants ───────────────────────────────────────────────────
-FEATURE_DIM = 1280  # MobileNetV2 last feature map channels
 OUTPUT_DIM  = 6     # 6-DOF output dimension (3 for trans, 3 for rot)
 
 
@@ -33,7 +30,7 @@ class PoseNet(nn.Module):
     """Predict 6-DOF pose from a single RGB image.
 
     Architecture:
-        MobileNetV2 (pretrained, bottom freeze_ratio layers frozen)
+        Backbone (pretrained, bottom freeze_ratio layers frozen)
             ↓ feature vector (FEATURE_DIM,)
         Dual-branch regression head (LayerNorm + GELU + Dropout + Linear)
             ├── Branch 1: Translation Head -> (B, 3)
@@ -42,28 +39,39 @@ class PoseNet(nn.Module):
         Final Pose Tensor -> (B, 6)
 
     INPUT:
+        backbone_name(str): "resnet34" or "mobilenet_v2". Default "resnet34".
         dropout_rate (float): Dropout probability for the regression branches. Default 0.5.
-        hidden_dim   (int): Hidden dimension size for the FC layers. Default 256.
-        freeze_ratio (float): Fraction of backbone parameters to freeze. Default 0.7.
+        hidden_dim   (int): Hidden dimension size for the FC layers. Default 512.
+        freeze_ratio (float): Fraction of backbone parameters to freeze. Default 0.5.
     """
 
     def __init__(
         self,
+        backbone_name: str = "resnet34",
         dropout_rate: float = 0.5,
-        hidden_dim: int = 256,
-        freeze_ratio: float = 0.7,
+        hidden_dim: int = 512,
+        freeze_ratio: float = 0.5,
     ) -> None:
         super().__init__()
 
         self.freeze_ratio = freeze_ratio
         self.hidden_dim   = hidden_dim
 
-        # Load pretrained MobileNetV2 backbone from ImageNet
-        backbone = models.mobilenet_v2(weights=MobileNet_V2_Weights.IMAGENET1K_V1)
+        # Load pretrained backbone from ImageNet
+        if backbone_name == "resnet34":
+            resnet = models.resnet34(weights=models.ResNet34_Weights.IMAGENET1K_V1)
+            # Remove FC layer and AvgPool (we add our own adaptive pool)
+            modules = list(resnet.children())[:-2] 
+            self.features = nn.Sequential(*modules)
+            self.feature_dim = 512
+        elif backbone_name == "mobilenet_v2":
+            mobilenet = models.mobilenet_v2(weights=models.MobileNet_V2_Weights.IMAGENET1K_V1)
+            self.features = mobilenet.features
+            self.feature_dim = 1280
+        else:
+            raise ValueError(f"Unsupported backbone: {backbone_name}")
 
-        # Feature extractor only (discard original classifier)
-        self.features = backbone.features                   # (B, FEATURE_DIM, 7, 7)
-        self.avgpool  = nn.AdaptiveAvgPool2d((1, 1))        # (B, FEATURE_DIM, 1, 1)
+        self.avgpool = nn.AdaptiveAvgPool2d((1, 1))
 
         # Freeze the bottom freeze_ratio fraction of backbone layers
         all_params   = list(self.features.parameters())
@@ -74,7 +82,7 @@ class PoseNet(nn.Module):
         # Branch 1: Specialized Translation Regressor Head (X, Y, Z)
         self.translation_head = nn.Sequential(
             nn.Dropout(p=dropout_rate),
-            nn.Linear(FEATURE_DIM, self.hidden_dim),
+            nn.Linear(self.feature_dim, self.hidden_dim),
             nn.LayerNorm(self.hidden_dim),
             nn.GELU(),
             nn.Dropout(p=dropout_rate),
@@ -84,7 +92,7 @@ class PoseNet(nn.Module):
         # Branch 2: Specialized Rotation Regressor Head (Roll, Pitch, Yaw)
         self.rotation_head = nn.Sequential(
             nn.Dropout(p=dropout_rate),
-            nn.Linear(FEATURE_DIM, self.hidden_dim),
+            nn.Linear(self.feature_dim, self.hidden_dim),
             nn.LayerNorm(self.hidden_dim),
             nn.GELU(),
             nn.Dropout(p=dropout_rate),
@@ -100,7 +108,7 @@ class PoseNet(nn.Module):
         CẦN ĐẠT:
             - Tensor shapes must match comments exactly (AGENTS.md §2.3).
         """
-        features = self.features(x)            # (B, FEATURE_DIM, 7, 7)
+        features = self.features(x)            # (B, FEATURE_DIM, H, W)
         features = self.avgpool(features)      # (B, FEATURE_DIM, 1, 1)
         features = torch.flatten(features, 1)  # (B, FEATURE_DIM)
         
